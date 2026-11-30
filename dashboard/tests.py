@@ -128,3 +128,25 @@ class SupervisionTest(BaseCase):
         self.assertEqual(r.context['stats']['total'], 0)
         r = self.client.get(f'/?entite={self.siege.pk}')
         self.assertEqual(r.context['stats']['total'], 1)
+
+
+class ExtractionEtIndicateursTest(BaseCase):
+    def test_checksum_calcule_au_depot(self):
+        import hashlib
+        self.doc.refresh_from_db()
+        self.assertEqual(self.doc.checksum, hashlib.sha256(b'%PDF-1.4 test').hexdigest())
+
+    def test_delai_moyen_affiche(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        Workflow.objects.filter(pk=self.wf.pk).update(statut='APPROUVE', date_fin=timezone.now() + timedelta(days=2))
+        self.client.login(username='resp', password='x')
+        r = self.client.get('/')
+        self.assertEqual(r.status_code, 200)
+        self.assertAlmostEqual(r.context['stats']['delai_moyen'], 2.0, delta=0.1)
+
+    def test_recherche_par_direction_emettrice(self):
+        Document.objects.filter(pk=self.doc.pk).update(direction_emettrice='Direction Technique')
+        self.client.login(username='resp', password='x')
+        r = self.client.get('/documents/', {'q': 'Technique'})
+        self.assertContains(r, 'MEI test')

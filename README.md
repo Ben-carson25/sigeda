@@ -86,7 +86,7 @@ il ne voit pas les documents du Siège.
 python manage.py test
 ```
 
-31 tests unitaires couvrent les règles métier critiques : seed des 20 entités,
+34 tests unitaires couvrent les règles métier critiques : seed des 20 entités,
 cloisonnement par entité, profils, décision du validateur (approuver, renvoyer, rejeter), nouvelle version, rapport, validation des formats de fichiers, journalisation d'audit.
 
 ## Variables d'environnement (production — Render)
