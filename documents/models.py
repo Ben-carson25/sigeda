@@ -76,4 +76,13 @@ class VersionDocument(models.Model):
             self.taille_fichier = self.fichier.size
             ext = os.path.splitext(self.fichier.name)[1].lower()
             self.format_fichier = ext.replace('.', '').upper()
+            # Extraction automatique : empreinte SHA-256 du fichier (intégrité)
+            h = hashlib.sha256()
+            for chunk in self.fichier.chunks():
+                h.update(chunk)
+            empreinte = h.hexdigest()
+        else:
+            empreinte = ''
         super().save(*args, **kwargs)
+        if empreinte:
+            Document.objects.filter(pk=self.document_id).update(checksum=empreinte)

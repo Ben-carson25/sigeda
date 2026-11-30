@@ -57,6 +57,11 @@ class DashboardView(LoginRequiredMixin, View):
             'approuves': docs.filter(statut='APPROUVE').count(),
             'rejetes': docs.filter(statut='REJETE').count(),
         }
+        # Délai moyen de traitement (jours) des circuits terminés
+        from django.db.models import Avg, F, ExpressionWrapper, DurationField
+        duree = wfs.filter(date_fin__isnull=False).aggregate(
+            m=Avg(ExpressionWrapper(F('date_fin') - F('date_debut'), output_field=DurationField())))['m']
+        stats['delai_moyen'] = round(duree.total_seconds() / 86400, 1) if duree else None
         workflows_en_cours = wfs.filter(statut='EN_COURS').select_related('document','etape_courante')[:5]
         docs_recents = docs.order_by('-date_creation')[:8]
         entites_stats = Entite.objects.filter(actif=True).annotate(nb_docs=Count('documents')).order_by('-nb_docs')[:6]
@@ -78,7 +83,7 @@ class DocumentsView(LoginRequiredMixin, View):
         type_doc = request.GET.get('type','')
         statut = request.GET.get('statut','')
         if q:
-            qs = qs.filter(Q(titre__icontains=q)|Q(mots_cles__icontains=q))
+            qs = qs.filter(Q(titre__icontains=q)|Q(mots_cles__icontains=q)|Q(direction_emettrice__icontains=q))
         if type_doc:
             qs = qs.filter(type_document=type_doc)
         if statut:
