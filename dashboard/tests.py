@@ -150,3 +150,142 @@ class ExtractionEtIndicateursTest(BaseCase):
         self.client.login(username='resp', password='x')
         r = self.client.get('/documents/', {'q': 'Technique'})
         self.assertContains(r, 'MEI test')
+
+
+class AdministrationTest(BaseCase):
+    """UC-02 (comptes) et UC-10 (circuits) : interface réservée à l'Administrateur."""
+
+    def _donnees_utilisateur(self, **kw):
+        d = {'first_name': 'Awa', 'last_name': 'Sow', 'username': 'awa.sow', 'matricule': 'ASE-9',
+             'email': 'awa@asecna.test', 'role': 'AGENT', 'entite': self.ci.pk, 'actif': 'on',
+             'password1': 'Sigeda#2026x', 'password2': 'Sigeda#2026x'}
+        d.update(kw)
+        return d
+
+    def test_acces_reserve_a_ladministrateur(self):
+        for u in ('resp', 'gest', 'valid', 'agent'):
+            self.client.login(username=u, password='x')
+            for url in ('/administration/utilisateurs/', '/administration/circuits/',
+                        '/administration/utilisateurs/nouveau/', '/administration/circuits/nouveau/'):
+                self.assertEqual(self.client.get(url).status_code, 403, (u, url))
+            self.client.logout()
+        self.assertEqual(self.client.get('/administration/utilisateurs/').status_code, 302)
+
+    def test_creation_compte_avec_profil_et_entite(self):
+        self.client.login(username='adm', password='x')
+        r = self.client.post('/administration/utilisateurs/nouveau/', self._donnees_utilisateur())
+        self.assertEqual(r.status_code, 302)
+        u = Utilisateur.objects.get(username='awa.sow')
+        self.assertEqual((u.role, u.entite_id, u.is_active, u.actif), ('AGENT', self.ci.pk, True, True))
+        self.assertTrue(u.check_password('Sigeda#2026x'))
+        from workflows.models import JournalAudit
+        self.assertTrue(JournalAudit.objects.filter(type_operation='ADMINISTRATION', objet_cible__contains='awa.sow').exists())
+
+    def test_creation_refusee_matricule_en_double_ou_mot_de_passe_different(self):
+        self.client.login(username='adm', password='x')
+        r = self.client.post('/administration/utilisateurs/nouveau/', self._donnees_utilisateur(matricule='gest'))
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post('/administration/utilisateurs/nouveau/', self._donnees_utilisateur(password2='autre'))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Utilisateur.objects.filter(username='awa.sow').exists())
+
+    def test_modification_du_profil_sans_changer_le_mot_de_passe(self):
+        self.client.login(username='adm', password='x')
+        d = self._donnees_utilisateur(username='agent', matricule='agent', role='VALIDATEUR', password1='', password2='')
+        r = self.client.post(f'/administration/utilisateurs/{self.agent.pk}/', d)
+        self.assertEqual(r.status_code, 302)
+        self.agent.refresh_from_db()
+        self.assertEqual(self.agent.role, 'VALIDATEUR')
+        self.assertTrue(self.agent.check_password('x'))
+
+    def test_desactivation_bloque_la_connexion(self):
+        self.client.login(username='adm', password='x')
+        self.client.post(f'/administration/utilisateurs/{self.agent.pk}/activation/')
+        self.agent.refresh_from_db()
+        self.assertFalse(self.agent.actif)
+        self.assertFalse(self.agent.is_active)
+        self.client.logout()
+        self.assertFalse(self.client.login(username='agent', password='x'))
+
+    def test_administrateur_ne_peut_pas_se_desactiver_ni_se_degrader(self):
+        self.client.login(username='adm', password='x')
+        self.client.post(f'/administration/utilisateurs/{self.admin.pk}/activation/')
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.actif)
+        d = self._donnees_utilisateur(username='adm', matricule='adm', role='AGENT', password1='', password2='')
+        r = self.client.post(f'/administration/utilisateurs/{self.admin.pk}/', d)
+        self.assertEqual(r.status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.role, 'ADMIN')
+
+    def _donnees_circuit(self, **kw):
+        d = {'nom': 'Circuit note', 'entite': self.siege.pk, 'type_document': 'MEI', 'delai_max': 4, 'actif': 'on',
+             'etapes-TOTAL_FORMS': 2, 'etapes-INITIAL_FORMS': 0, 'etapes-MIN_NUM_FORMS': 0, 'etapes-MAX_NUM_FORMS': 1000,
+             'etapes-0-ordre': '1', 'etapes-0-libelle': 'Instruction', 'etapes-0-type_etape': 'INSTRUCTION',
+             'etapes-0-validateur': self.valid.pk, 'etapes-0-delai_jours': 2,
+             'etapes-1-ordre': '', 'etapes-1-libelle': 'Approbation', 'etapes-1-type_etape': 'APPROBATION',
+             'etapes-1-validateur': self.valid.pk, 'etapes-1-delai_jours': 1}
+        d.update(kw)
+        return d
+
+    def test_creation_circuit_avec_etapes_numerotees_automatiquement(self):
+        self.client.login(username='adm', password='x')
+        r = self.client.post('/administration/circuits/nouveau/', self._donnees_circuit())
+        self.assertEqual(r.status_code, 302, getattr(r, 'context', None) and r.context['formset'].errors)
+        c = CircuitValidation.objects.get(nom='Circuit note')
+        self.assertEqual([(e.ordre, e.libelle) for e in c.etapes.all()], [(1, 'Instruction'), (2, 'Approbation')])
+
+    def test_circuit_sans_etape_ou_ordres_en_double_refuse(self):
+        self.client.login(username='adm', password='x')
+        r = self.client.post('/administration/circuits/nouveau/', self._donnees_circuit(
+            **{'etapes-0-libelle': '', 'etapes-0-type_etape': '', 'etapes-0-validateur': '', 'etapes-0-delai_jours': '',
+               'etapes-0-ordre': '', 'etapes-1-libelle': '', 'etapes-1-type_etape': '', 'etapes-1-validateur': '',
+               'etapes-1-delai_jours': ''}))
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post('/administration/circuits/nouveau/', self._donnees_circuit(**{'etapes-1-ordre': '1'}))
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(CircuitValidation.objects.filter(nom='Circuit note').exists())
+
+    def test_validateur_doit_avoir_le_profil_validateur(self):
+        self.client.login(username='adm', password='x')
+        r = self.client.post('/administration/circuits/nouveau/', self._donnees_circuit(**{'etapes-0-validateur': self.agent.pk}))
+        self.assertEqual(r.status_code, 200)
+
+    def test_circuit_utilise_verrouille_mais_activation_possible(self):
+        self.client.login(username='adm', password='x')
+        circuit = self.wf.circuit
+        r = self.client.get(f'/administration/circuits/{circuit.pk}/')
+        self.assertTrue(r.context['verrouille'])
+        d = {'nom': 'Renommé', 'entite': self.siege.pk, 'type_document': '', 'delai_max': 7, 'actif': 'on'}
+        self.assertEqual(self.client.post(f'/administration/circuits/{circuit.pk}/', d).status_code, 302)
+        circuit.refresh_from_db()
+        self.assertEqual((circuit.nom, circuit.delai_max, circuit.etapes.count()), ('Renommé', 7, 1))
+        self.client.post(f'/administration/circuits/{circuit.pk}/activation/')
+        circuit.refresh_from_db()
+        self.assertFalse(circuit.actif)
+
+    def test_circuit_non_utilise_modifiable_avec_suppression_detape(self):
+        self.client.login(username='adm', password='x')
+        self.client.post('/administration/circuits/nouveau/', self._donnees_circuit())
+        c = CircuitValidation.objects.get(nom='Circuit note')
+        e1, e2 = list(c.etapes.all())
+        d = self._donnees_circuit(**{
+            'etapes-TOTAL_FORMS': 2, 'etapes-INITIAL_FORMS': 2,
+            'etapes-0-id': e1.pk, 'etapes-0-circuit': c.pk, 'etapes-0-libelle': 'Instruction révisée',
+            'etapes-1-id': e2.pk, 'etapes-1-circuit': c.pk, 'etapes-1-ordre': '2', 'etapes-1-DELETE': 'on'})
+        r = self.client.post(f'/administration/circuits/{c.pk}/', d)
+        self.assertEqual(r.status_code, 302, getattr(r, 'context', None) and r.context['formset'].errors)
+        self.assertEqual([e.libelle for e in c.etapes.all()], ['Instruction révisée'])
+
+    def test_pages_listes_et_formulaires_s_affichent(self):
+        self.client.login(username='adm', password='x')
+        for url in ('/administration/utilisateurs/', '/administration/utilisateurs/?role=AGENT&statut=actif&q=ag',
+                    f'/administration/utilisateurs/{self.agent.pk}/', '/administration/utilisateurs/nouveau/',
+                    '/administration/circuits/', '/administration/circuits/nouveau/'):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_menu_administration_sans_django_admin(self):
+        self.client.login(username='adm', password='x')
+        r = self.client.get('/')
+        self.assertContains(r, '/administration/utilisateurs/')
+        self.assertNotContains(r, 'Admin Django')

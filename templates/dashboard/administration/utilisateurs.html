@@ -1,0 +1,58 @@
+{% extends 'dashboard/base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Utilisateurs</div>
+    <div class="page-subtitle">Administration · {{ utilisateurs|length }} compte{{ utilisateurs|length|pluralize }}</div>
+  </div>
+  <a href="{% url 'admin-utilisateur-nouveau' %}" class="btn btn-primary">+ Nouvel utilisateur</a>
+</div>
+<div class="card">
+  <form method="get" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+    <div style="flex:2;min-width:180px;"><label>Recherche</label>
+      <input type="text" name="q" value="{{ q }}" placeholder="Nom, identifiant, matricule..."/></div>
+    <div style="flex:1;min-width:150px;"><label>Profil</label>
+      <select name="role"><option value="">Tous les profils</option>
+        {% for v,l in roles %}<option value="{{ v }}" {% if role == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select></div>
+    <div style="flex:1;min-width:150px;"><label>Entité</label>
+      <select name="entite"><option value="">Toutes les entités</option>
+        {% for e in entites %}<option value="{{ e.pk }}" {% if entite_filtre == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.libelle }}</option>{% endfor %}
+      </select></div>
+    <div style="flex:1;min-width:120px;"><label>Statut</label>
+      <select name="statut"><option value="">Tous</option>
+        <option value="actif" {% if statut == 'actif' %}selected{% endif %}>Actifs</option>
+        <option value="inactif" {% if statut == 'inactif' %}selected{% endif %}>Désactivés</option>
+      </select></div>
+    <button class="btn btn-secondary" type="submit">Filtrer</button>
+  </form>
+</div>
+<div class="card" style="padding:0;overflow:hidden;">
+  <table>
+    <thead><tr><th>Nom</th><th>Identifiant</th><th>Matricule</th><th>Profil</th><th>Entité</th><th>Statut</th><th style="text-align:right;">Actions</th></tr></thead>
+    <tbody>
+    {% for u in utilisateurs %}
+      <tr>
+        <td><strong>{{ u.get_full_name|default:u.username }}</strong><div style="font-size:10px;color:#898781;">{{ u.email }}</div></td>
+        <td>{{ u.username }}</td>
+        <td>{{ u.matricule|default:"—" }}</td>
+        <td><span class="badge badge-validation">{{ u.get_role_display }}</span></td>
+        <td>{{ u.entite.libelle|default:"—" }}</td>
+        <td>{% if u.actif %}<span class="badge badge-approuve">Actif</span>{% else %}<span class="badge badge-inactif">Désactivé</span>{% endif %}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <a class="btn btn-secondary" href="{% url 'admin-utilisateur-edition' u.pk %}">Modifier</a>
+          {% if u.pk != user.pk %}
+          <form method="post" action="{% url 'admin-utilisateur-activation' u.pk %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn {% if u.actif %}btn-warning{% else %}btn-success{% endif %}">{% if u.actif %}Désactiver{% else %}Activer{% endif %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" style="text-align:center;color:#898781;padding:24px;">Aucun utilisateur ne correspond à ces critères.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

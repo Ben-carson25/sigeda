@@ -1,0 +1,36 @@
+{% extends 'dashboard/base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">Circuits de validation</div>
+    <div class="page-subtitle">Administration · Module 3, paramétrage sans modification du code source</div>
+  </div>
+  <a href="{% url 'admin-circuit-nouveau' %}" class="btn btn-primary">+ Nouveau circuit</a>
+</div>
+<div class="card" style="padding:0;overflow:hidden;">
+  <table>
+    <thead><tr><th>Circuit</th><th>Entité</th><th>Type de document</th><th>Étapes</th><th>Délai max.</th><th>Statut</th><th style="text-align:right;">Actions</th></tr></thead>
+    <tbody>
+    {% for c in circuits %}
+      <tr>
+        <td><strong>{{ c.nom }}</strong></td>
+        <td>{{ c.entite.libelle }}</td>
+        <td>{{ c.type_document|default:"Tous" }}</td>
+        <td>{{ c.nb_etapes }}</td>
+        <td>{{ c.delai_max }} j</td>
+        <td>{% if c.actif %}<span class="badge badge-approuve">Actif</span>{% else %}<span class="badge badge-inactif">Inactif</span>{% endif %}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          <a class="btn btn-secondary" href="{% url 'admin-circuit-edition' c.pk %}">{% if c.pk in utilises %}Consulter{% else %}Modifier{% endif %}</a>
+          <form method="post" action="{% url 'admin-circuit-activation' c.pk %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" class="btn {% if c.actif %}btn-warning{% else %}btn-success{% endif %}">{% if c.actif %}Désactiver{% else %}Activer{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" style="text-align:center;color:#898781;padding:24px;">Aucun circuit paramétré.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
