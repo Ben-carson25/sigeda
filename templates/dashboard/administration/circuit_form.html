@@ -1,0 +1,84 @@
+{% extends 'dashboard/base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if obj %}Circuit « {{ obj.nom }} »{% else %}Nouveau circuit de validation{% endif %}</div>
+    <div class="page-subtitle">Administration · Un circuit est une suite ordonnée d'étapes, chacune confiée à un validateur</div>
+  </div>
+  <a href="{% url 'admin-circuits' %}" class="btn btn-secondary">← Retour</a>
+</div>
+{% if form.non_field_errors %}<div class="alert alert-error">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
+<form method="post">
+  {% csrf_token %}
+  <div class="card">
+    <div class="form-grid">
+      {% for f in form %}{% if f.name != 'actif' %}
+      <div class="form-group"><label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+        {% for e in f.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:8px;margin-bottom:0;">
+      <input type="checkbox" name="actif" id="id_actif" style="width:auto;" {% if form.actif.value or not obj %}checked{% endif %}>
+      <label for="id_actif" style="margin:0;">Circuit actif (proposé au dépôt des documents de l'entité)</label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:10px;">Étapes du circuit</div>
+    {% if verrouille %}
+      <div class="alert" style="background:#FAEEDA;color:#633806;border:1px solid #BA7517;">Ce circuit a déjà été utilisé par des documents : ses étapes ne peuvent plus être modifiées afin de préserver l'historique de validation. Pour changer le parcours, désactivez ce circuit et créez-en un nouveau.</div>
+      <table>
+        <thead><tr><th>N°</th><th>Libellé</th><th>Nature</th><th>Validateur</th><th>Délai</th></tr></thead>
+        <tbody>{% for e in etapes %}<tr><td>{{ e.ordre }}</td><td>{{ e.libelle }}</td><td>{{ e.get_type_etape_display }}</td><td>{{ e.validateur.get_full_name|default:e.validateur.username }}</td><td>{{ e.delai_jours }} j</td></tr>{% endfor %}</tbody>
+      </table>
+    {% else %}
+      {% if formset.non_form_errors %}<div class="alert alert-error">{% for e in formset.non_form_errors %}{{ e }} {% endfor %}</div>{% endif %}
+      {{ formset.management_form }}
+      <table id="etapes">
+        <thead><tr><th style="width:60px;">N°</th><th>Libellé</th><th>Nature</th><th>Validateur</th><th style="width:80px;">Délai (j)</th><th style="width:80px;">Retirer</th></tr></thead>
+        <tbody id="etapes-body">
+          {% for f in formset %}
+          <tr class="etape-row">
+            <td>{{ f.id }}{{ f.ordre }}{% for e in f.ordre.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.libelle }}{% for e in f.libelle.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.type_etape }}{% for e in f.type_etape.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.validateur }}{% for e in f.validateur.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.delai_jours }}{% for e in f.delai_jours.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</td>
+            <td style="text-align:center;">{% if f.instance.pk %}{{ f.DELETE }}{% else %}<span style="color:#898781;font-size:11px;">nouvelle</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <template id="etape-modele">
+        <tr class="etape-row">
+          <td>{{ formset.empty_form.id }}{{ formset.empty_form.ordre }}</td>
+          <td>{{ formset.empty_form.libelle }}</td>
+          <td>{{ formset.empty_form.type_etape }}</td>
+          <td>{{ formset.empty_form.validateur }}</td>
+          <td>{{ formset.empty_form.delai_jours }}</td>
+          <td style="text-align:center;"><span style="color:#898781;font-size:11px;">nouvelle</span></td>
+        </tr>
+      </template>
+      <button type="button" class="btn btn-secondary" id="ajout-etape" style="margin-top:10px;">+ Ajouter une étape</button>
+      <div style="font-size:11px;color:#898781;margin-top:8px;">Les étapes s'enchaînent dans l'ordre des numéros. Une étape sans numéro prend automatiquement la suite. Les validateurs proposés sont les comptes actifs de profil Validateur.</div>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button type="submit" class="btn btn-primary">{% if obj %}Enregistrer{% else %}Créer le circuit{% endif %}</button>
+    <a href="{% url 'admin-circuits' %}" class="btn btn-secondary">Annuler</a>
+  </div>
+</form>
+{% if not verrouille %}
+<script>
+(function(){
+  var total = document.getElementById('id_{{ formset.prefix }}-TOTAL_FORMS');
+  document.getElementById('ajout-etape').addEventListener('click', function(){
+    var n = parseInt(total.value, 10);
+    var html = document.getElementById('etape-modele').innerHTML.replace(/__prefix__/g, n);
+    document.getElementById('etapes-body').insertAdjacentHTML('beforeend', html);
+    total.value = n + 1;
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

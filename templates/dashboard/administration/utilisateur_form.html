@@ -1,0 +1,38 @@
+{% extends 'dashboard/base.html' %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="page-title">{% if obj %}Modifier le compte{% else %}Nouvel utilisateur{% endif %}</div>
+    <div class="page-subtitle">Administration · {% if obj %}{{ obj.username }}{% else %}Création d'un compte, attribution du profil et de l'entité{% endif %}</div>
+  </div>
+  <a href="{% url 'admin-utilisateurs' %}" class="btn btn-secondary">← Retour</a>
+</div>
+{% if form.non_field_errors %}<div class="alert alert-error">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
+<div class="card">
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-grid">
+      {% for f in form %}{% if f.name != 'actif' and f.name != 'password1' and f.name != 'password2' %}
+      <div class="form-group"><label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+        {% for e in f.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="form-grid" style="margin-top:4px;">
+      {% for f in form %}{% if f.name == 'password1' or f.name == 'password2' %}
+      <div class="form-group"><label for="{{ f.id_for_label }}">{{ f.label }}{% if f.field.required %} *{% endif %}</label>{{ f }}
+        {% if f.help_text %}<div style="font-size:11px;color:#898781;margin-top:3px;">{{ f.help_text }}</div>{% endif %}
+        {% for e in f.errors %}<div class="field-error">{{ e }}</div>{% endfor %}</div>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+      <input type="checkbox" name="actif" id="id_actif" style="width:auto;" {% if form.actif.value %}checked{% endif %}>
+      <label for="id_actif" style="margin:0;">Compte actif</label>
+    </div>
+    <div style="font-size:11px;color:#898781;margin-bottom:12px;">Le profil détermine les droits de l'utilisateur, toujours bornés à son entité de rattachement (sauf Administrateur et Responsable, qui ont une vue transversale).</div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary">{% if obj %}Enregistrer{% else %}Créer le compte{% endif %}</button>
+      <a href="{% url 'admin-utilisateurs' %}" class="btn btn-secondary">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

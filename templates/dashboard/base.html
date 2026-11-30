@@ -47,6 +47,8 @@ label{font-size:12px;font-weight:600;color:#52514e;display:block;margin-bottom:4
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .alert{padding:10px 14px;border-radius:6px;font-size:12px;margin-bottom:12px;}
 .alert-error{background:#FCEBEB;color:#A32D2D;border:1px solid #A32D2D;}
+.badge-inactif{background:#F1EFE8;color:#898781;border:1px solid #e0dfd8;}
+.field-error{color:#A32D2D;font-size:11px;margin-top:3px;}
 .alert-success{background:#EAF3DE;color:#27500A;border:1px solid #3B6D11;}
 </style>
 </head>
@@ -79,11 +81,13 @@ label{font-size:12px;font-weight:600;color:#52514e;display:block;margin-bottom:4
     {% endif %}
     {% if user.role == 'ADMIN' %}
     <div class="section-label">Administration</div>
-    <a href="/admin/">⚙ Admin Django</a>
+    <a href="{% url 'admin-utilisateurs' %}" class="{% if 'utilisateur' in request.resolver_match.url_name %}active{% endif %}">👥 Utilisateurs</a>
+    <a href="{% url 'admin-circuits' %}" class="{% if 'circuit' in request.resolver_match.url_name %}active{% endif %}">🔀 Circuits de validation</a>
     {% endif %}
   </nav>
   {% endif %}
   <main class="main">
+    {% if messages %}{% for m in messages %}<div class="alert {% if m.tags == 'error' %}alert-error{% else %}alert-success{% endif %}">{{ m }}</div>{% endfor %}{% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>

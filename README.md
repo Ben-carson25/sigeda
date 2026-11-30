@@ -86,7 +86,16 @@ il ne voit pas les documents du Siège.
 python manage.py test
 ```
 
-34 tests unitaires couvrent les règles métier critiques : seed des 20 entités,
+## Administration (profil Administrateur)
+
+Menu **Administration** de l'application, sans passer par l'interface Django :
+
+- **Utilisateurs** (UC-02) : création, modification, activation et désactivation des comptes, attribution du profil et de l'entité.
+- **Circuits de validation** (UC-10) : création et paramétrage des circuits et de leurs étapes sans modifier le code source.
+
+Chaque opération est inscrite au journal d'audit.
+
+47 tests unitaires couvrent les règles métier critiques : seed des 20 entités,
 cloisonnement par entité, profils, décision du validateur (approuver, renvoyer, rejeter), nouvelle version, rapport, validation des formats de fichiers, journalisation d'audit.
 
 ## Variables d'environnement (production — Render)
